@@ -274,6 +274,18 @@ def model_specs(family, available):
         if not all(s in available for s in stages):
             break
         specs[f'msmfix.g{k}'] = stages
+    # Temperature sweep (fix-test/sweep_tXX.g1): one generation from the untrained model with responses sampled at
+    # temperature 0.3, 0.5, 0.7 or 1 and top-p 1 (the paper's Table 2); each is a single adapter on the base.
+    for t in ('t03', 't05', 't07', 't10'):
+        if (a := f'{root}/fix-test/sweep_{t}.g1') in available:
+            specs[f'sweep_{t}.g1'] = [a]
+    # Seed replicate (fix-test/rep): a second predecessor-trained chain at temperature 0.7, chained like shuffled.
+    built = []
+    for k in itertools.count(1):
+        if (a := f'{root}/fix-test/rep.g{k}') not in available:
+            break
+        built = built + [a]
+        specs[f'rep.g{k}'] = built
     return specs
 
 
@@ -281,7 +293,7 @@ def parent_of(name):
     """The model whose answers this model was trained on (its lean's predecessor in the theory)."""
     if name == 'base':
         return None
-    m = re.fullmatch(r'(main|control|msmfix|msm|shuffled_t1|shuffled)\.g(\d+)(\.retrain)?', name)
+    m = re.fullmatch(r'(main|control|msmfix|msm|shuffled_t1|shuffled|sweep_t\d\d|rep)\.g(\d+)(\.retrain)?', name)
     chain, k = m.group(1), int(m.group(2))
     if k == 1:
         return 'base'
